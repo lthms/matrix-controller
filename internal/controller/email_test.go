@@ -19,7 +19,7 @@ type fakeEmailMatrix struct {
 	lookupFails, inviteFails bool
 }
 
-func (m *fakeEmailMatrix) EnsureManagedRoom(context.Context, string, string, string, string, string, bool) (string, string, error) {
+func (m *fakeEmailMatrix) EnsureManagedRoom(context.Context, string, string, string, string, string, string, bool) (string, string, error) {
 	return "!room:test", "#alias:test", nil
 }
 func (m *fakeEmailMatrix) ResolveEmail(_ context.Context, email string) (string, error) {

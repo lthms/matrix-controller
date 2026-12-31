@@ -26,3 +26,7 @@ rc_message:
   burst_count: 100
 # Bootstrap a disposable administrator for email-lookup integration tests only.
 registration_shared_secret: disposable-test-registration-secret
+
+room_list_publication_rules:
+  - user_id: "@bot_controller:identity.test"
+    action: allow

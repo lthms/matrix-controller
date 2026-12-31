@@ -43,7 +43,7 @@ func testManagedRoom(t *testing.T, identities *Reconciler, m *matrixapi.Client, 
 		t.Fatalf("room alias does not use the resource name: %s", obj.Status.RoomAlias)
 	}
 	// A second resource with the same alias must never adopt the first room.
-	if _, _, e := m.EnsureManagedRoom(ctx, "other-resource-uid", obj.Name, "", "Collision", "", false); e == nil {
+	if _, _, e := m.EnsureManagedRoom(ctx, "other-resource-uid", obj.Name, "", "Collision", "", "private", false); e == nil {
 		t.Fatal("adopted a room through an alias collision")
 	}
 	if roomID == "" || !meta.IsStatusConditionTrue(obj.Status.Conditions, "Ready") {
@@ -84,6 +84,65 @@ func testManagedRoom(t *testing.T, identities *Reconciler, m *matrixapi.Client, 
 	must(worker.StateEvent(ctx, roomID, event.StateHistoryVisibility, "", &history))
 	if history.HistoryVisibility != event.HistoryVisibilityJoined {
 		t.Fatal("history is not limited to joined members")
+	}
+	// An ordinary account cannot join a private room, but can join after the
+	// resource changes to public. Switching back retains existing members.
+	outsiderID := "@bot_public_probe:identity.test"
+	must(m.EnsureAccount(ctx, outsiderID, "Public join probe"))
+	outsiderToken, e := m.Issue(ctx, outsiderID)
+	must(e)
+	outsider, e := mautrix.NewClient(m.URL, id.UserID(outsiderID), outsiderToken)
+	must(e)
+	if _, e = outsider.JoinRoomByID(ctx, roomID); e == nil {
+		t.Fatal("uninvited account joined a private room")
+	}
+	obj = read()
+	obj.Spec.Visibility = "public"
+	must(rooms.Update(ctx, obj))
+	reconcile()
+	if read().Status.RoomID != string(roomID) {
+		t.Fatal("visibility change replaced the room")
+	}
+	visibility, e = worker.GetRoomDirectoryVisibility(ctx, roomID)
+	must(e)
+	if visibility != mautrix.RoomDirectoryVisibilityPublic {
+		t.Fatal("public room is not listed")
+	}
+	_, e = outsider.JoinRoomByID(ctx, roomID)
+	must(e)
+	must(outsider.StateEvent(ctx, roomID, event.StateHistoryVisibility, "", &history))
+	if history.HistoryVisibility != event.HistoryVisibilityJoined {
+		t.Fatal("public room exposed earlier history")
+	}
+	var guest event.GuestAccessEventContent
+	must(outsider.StateEvent(ctx, roomID, event.StateGuestAccess, "", &guest))
+	if guest.GuestAccess != event.GuestAccessForbidden {
+		t.Fatal("public room allowed guests")
+	}
+	obj = read()
+	obj.Spec.Visibility = "private"
+	must(rooms.Update(ctx, obj))
+	reconcile()
+	visibility, e = worker.GetRoomDirectoryVisibility(ctx, roomID)
+	must(e)
+	if visibility != mautrix.RoomDirectoryVisibilityPrivate {
+		t.Fatal("private room remains listed")
+	}
+	joined, e := outsider.JoinedRooms(ctx)
+	must(e)
+	if len(joined.JoinedRooms) != 1 || joined.JoinedRooms[0] != roomID {
+		t.Fatal("visibility change removed an existing member")
+	}
+	_, e = outsider.LeaveRoom(ctx, roomID)
+	must(e)
+	if _, e = outsider.JoinRoomByID(ctx, roomID); e == nil {
+		t.Fatal("uninvited account rejoined after room became private")
+	}
+	obj = read()
+	invalidVisibility := read()
+	invalidVisibility.Spec.Visibility = "world-readable"
+	if e = rooms.Update(ctx, invalidVisibility); e == nil {
+		t.Fatal("schema allowed unsupported visibility")
 	}
 	// Schema rejects duplicate members and unknown roles.
 	invalid := read()
@@ -155,7 +214,7 @@ func testManagedRoom(t *testing.T, identities *Reconciler, m *matrixapi.Client, 
 	run(t, identities, iq)
 	membership(true)
 	// Verify ownership protection before the correct room is deleted.
-	if _, _, e = m.EnsureManagedRoom(ctx, "foreign-uid", "foreign-alias", string(roomID), "Wrong owner", "", false); e == nil {
+	if _, _, e = m.EnsureManagedRoom(ctx, "foreign-uid", "foreign-alias", string(roomID), "Wrong owner", "", "private", false); e == nil {
 		t.Fatal("accepted foreign room ownership")
 	}
 	if _, e = m.VerifyRoomDeletion(ctx, "foreign-uid", "foreign-alias", string(roomID)); e == nil {

@@ -15,7 +15,19 @@ const roomOwnerKey = "coffee.soap.platform.matrix.room_uid"
 
 // EnsureManagedRoom recovers a successful create whose response/status write
 // was lost through its deterministic alias. Never adopt another room.
-func (m *Client) EnsureManagedRoom(ctx context.Context, uid, localpart, storedID, name, topic string, closed bool) (string, string, error) {
+func (m *Client) EnsureManagedRoom(ctx context.Context, uid, localpart, storedID, name, topic, visibility string, closed bool) (string, string, error) {
+	if visibility == "" {
+		visibility = "private"
+	}
+	if visibility != "private" && visibility != "public" {
+		return "", "", errors.New("unsupported room visibility")
+	}
+	joinRule := "invite"
+	directoryVisibility := mautrix.RoomDirectoryVisibilityPrivate
+	if visibility == "public" {
+		joinRule = "public"
+		directoryVisibility = mautrix.RoomDirectoryVisibilityPublic
+	}
 	if uid == "" {
 		return "", "", errors.New("room has no Kubernetes UID")
 	}
@@ -91,7 +103,7 @@ func (m *Client) EnsureManagedRoom(ctx context.Context, uid, localpart, storedID
 	}{
 		{event.StateRoomName, map[string]any{"name": name}},
 		{event.StateTopic, map[string]any{"topic": topic}},
-		{event.StateJoinRules, map[string]any{"join_rule": "invite"}},
+		{event.StateJoinRules, map[string]any{"join_rule": joinRule}},
 		{event.StateHistoryVisibility, map[string]any{"history_visibility": "joined"}},
 		{event.StateGuestAccess, map[string]any{"guest_access": "forbidden"}},
 	} {
@@ -106,13 +118,13 @@ func (m *Client) EnsureManagedRoom(ctx context.Context, uid, localpart, storedID
 			}
 		}
 	}
-	visibility, err := c.GetRoomDirectoryVisibility(ctx, roomID)
+	currentVisibility, err := c.GetRoomDirectoryVisibility(ctx, roomID)
 	if err != nil {
 		return "", "", safe("read room directory visibility", err)
 	}
-	if visibility != mautrix.RoomDirectoryVisibilityPrivate {
-		if err = c.PublishRoomToDirectory(ctx, roomID, mautrix.RoomDirectoryVisibilityPrivate); err != nil {
-			return "", "", safe("hide room from public directory", err)
+	if currentVisibility != directoryVisibility {
+		if err = c.PublishRoomToDirectory(ctx, roomID, directoryVisibility); err != nil {
+			return "", "", safe("update room directory visibility", err)
 		}
 	}
 	return string(roomID), string(alias), nil

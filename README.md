@@ -6,7 +6,7 @@ Manage Matrix workload accounts and rooms through Kubernetes resources.
 The controller is written in Go with controller-runtime and mautrix-go.
 
 - `MatrixIdentity` creates an account and a Secret containing its access token.
-- `MatrixRoom` creates a private room, manages named members and roles, and
+- `MatrixRoom` creates a room, manages named members and roles, and
   supports closing or deleting the room.
 
 An application service handles accounts and room actions. A separate Synapse
@@ -52,9 +52,25 @@ A room named `engineering` gets the alias `#engineering:<server-name>`.
 The alias uses `metadata.name` without a prefix. Synapse assigns the internal
 room ID. An existing alias owned by another resource causes an error.
 
-Rooms are private, unencrypted, invite-only, and non-federated. Set
+Rooms default to `spec.visibility: private`: invite-only and unlisted. Set
+`spec.visibility: public` to list a room and allow signed-in local users to
+join without an invitation. Switching back to private stops new joins but
+keeps existing members. Both modes are unencrypted and non-federated, forbid
+guest access, and show history only from when a member joined. Set
 `spec.closed: true` to make a room read-only and append ` (closed)` to its name.
 Set it back to `false` to reopen the room.
+
+Synapse must allow the controller sender to publish rooms. Add this to its
+configuration, replacing the server name:
+
+```yaml
+room_list_publication_rules:
+  - user_id: "@bot_controller:matrix.example.com"
+    action: allow
+```
+
+This grants directory publication to that sender; normal room permissions still
+apply. Other accounts follow the remaining rules in the homeserver config.
 
 **Deleting a MatrixRoom removes everyone and purges the room from Synapse.**
 Backups and client copies are not erased. Deleting a MatrixIdentity revokes

@@ -26,7 +26,7 @@ type RoomMatrix interface {
 	RemoveHuman(context.Context, string, string) error
 	VerifyRoomDeletion(context.Context, string, string, string) (string, error)
 	DeleteRoom(context.Context, string) (bool, error)
-	EnsureManagedRoom(context.Context, string, string, string, string, string, bool) (string, string, error)
+	EnsureManagedRoom(context.Context, string, string, string, string, string, string, bool) (string, string, error)
 }
 type RoomReconciler struct {
 	MutationLock *sync.Mutex
@@ -52,7 +52,7 @@ func (r *RoomReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.
 		return ctrl.Result{RequeueAfter: time.Second}, r.Update(ctx, obj)
 	}
 	before := obj.DeepCopy()
-	roomID, alias, err := r.Matrix.EnsureManagedRoom(ctx, string(obj.UID), obj.Name, obj.Status.RoomID, obj.Spec.DisplayName, obj.Spec.Topic, obj.Spec.Closed)
+	roomID, alias, err := r.Matrix.EnsureManagedRoom(ctx, string(obj.UID), obj.Name, obj.Status.RoomID, obj.Spec.DisplayName, obj.Spec.Topic, obj.Spec.Visibility, obj.Spec.Closed)
 	if err == nil {
 		obj.Status.RoomID, obj.Status.RoomAlias = roomID, alias
 		err = r.syncHumans(ctx, obj)

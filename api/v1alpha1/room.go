@@ -12,6 +12,7 @@ type RoomMember struct {
 	Role        RoomRole `json:"role"`
 }
 type MatrixRoomSpec struct {
+	Visibility  string       `json:"visibility,omitempty"`
 	Closed      bool         `json:"closed,omitempty"`
 	DisplayName string       `json:"displayName"`
 	Topic       string       `json:"topic,omitempty"`

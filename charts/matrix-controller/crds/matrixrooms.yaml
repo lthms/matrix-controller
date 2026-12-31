@@ -36,6 +36,11 @@ spec:
                   type: string
                   minLength: 1
                   maxLength: 128
+                visibility:
+                  type: string
+                  enum: [private, public]
+                  default: private
+                  description: Public rooms are listed and allow joining without an invitation.
                 closed:
                   type: boolean
                   default: false
