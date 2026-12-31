@@ -26,7 +26,7 @@ func (m *Client) EnsureManagedRoom(ctx context.Context, uid, storedID, name, top
 	if err != nil {
 		return "", "", err
 	}
-	localpart := "workload_room_" + uid
+	localpart := "bot_room_" + uid
 	alias := id.RoomAlias("#" + localpart + ":" + m.ServerName)
 	roomID := id.RoomID(storedID)
 	resolved, err := c.ResolveAlias(ctx, alias)

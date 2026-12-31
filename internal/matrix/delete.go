@@ -41,7 +41,7 @@ func (m *Client) VerifyRoomDeletion(ctx context.Context, uid, storedID string) (
 	}
 	roomID := id.RoomID(storedID)
 	if roomID == "" {
-		alias, e := c.ResolveAlias(ctx, id.RoomAlias("#workload_room_"+uid+":"+m.ServerName))
+		alias, e := c.ResolveAlias(ctx, id.RoomAlias("#bot_room_"+uid+":"+m.ServerName))
 		if errors.Is(e, mautrix.MNotFound) {
 			return "", nil
 		}

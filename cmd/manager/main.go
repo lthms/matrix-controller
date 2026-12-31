@@ -32,7 +32,7 @@ func main() {
 	flag.StringVar(&url, "homeserver-url", "", "Internal Matrix service URL")
 	flag.StringVar(&publicURL, "public-url", "", "Homeserver URL written to workload Secrets")
 	flag.StringVar(&tokenFile, "token-file", "/credentials/as-token", "Application-service token file")
-	flag.StringVar(&sender, "sender", "workload_controller", "Application-service sender localpart")
+	flag.StringVar(&sender, "sender", "bot_controller", "Application-service sender localpart")
 	flag.StringVar(&adminTokenFile, "admin-token-file", "", "Separate admin credential for email lookup and room deletion")
 	flag.StringVar(&humanProvider, "human-auth-provider", "oidc-keycloak", "Synapse authentication provider for human accounts")
 	flag.Parse()

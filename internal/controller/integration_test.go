@@ -50,7 +50,7 @@ func TestIntegration(t *testing.T) {
 	if e = c.Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "test"}}); e != nil {
 		t.Fatal(e)
 	}
-	m := &matrixapi.Client{URL: url, ServerName: "identity.test", Token: "disposable-appservice-token", Sender: "@workload_controller:identity.test"}
+	m := &matrixapi.Client{URL: url, ServerName: "identity.test", Token: "disposable-appservice-token", Sender: "@bot_controller:identity.test"}
 	r := &Reconciler{Client: c, Matrix: m, ServerName: m.ServerName, PublicURL: url}
 	obj := &api.MatrixIdentity{ObjectMeta: metav1.ObjectMeta{Name: "agent", Namespace: "test"}, Spec: api.MatrixIdentitySpec{DisplayName: "Go integration agent", SecretName: "agent-matrix"}}
 	if e = c.Create(ctx, obj); e != nil {

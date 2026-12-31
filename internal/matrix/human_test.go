@@ -10,7 +10,7 @@ import (
 )
 
 func TestHumanMembershipUsesManagerWithoutImpersonation(t *testing.T) {
-	const sender = "@workload_controller:identity.test"
+	const sender = "@bot_controller:identity.test"
 	const human = "@alice:identity.test"
 	membership := "leave"
 	users := map[string]any{sender: 100}
@@ -99,8 +99,8 @@ func TestHumanMembershipUsesManagerWithoutImpersonation(t *testing.T) {
 }
 
 func TestHumanMembershipRejectsNonHumanTargets(t *testing.T) {
-	m := &Client{ServerName: "identity.test", Sender: "@workload_controller:identity.test"}
-	for _, user := range []string{"alice", "@alice:elsewhere.test", "@workload_x:identity.test", m.Sender} {
+	m := &Client{ServerName: "identity.test", Sender: "@bot_controller:identity.test"}
+	for _, user := range []string{"alice", "@alice:elsewhere.test", "@bot_x:identity.test", m.Sender} {
 		if err := m.InviteHuman(context.Background(), user, "!room:identity.test", 0); err == nil {
 			t.Fatalf("accepted %s", user)
 		}

@@ -63,7 +63,7 @@ func (m *Client) register(ctx context.Context, user string) error {
 	return safe("register account", e)
 }
 func (m *Client) EnsureAccount(ctx context.Context, user, displayName string) error {
-	if !strings.HasPrefix(user, "@workload_") || !strings.HasSuffix(user, ":"+m.ServerName) {
+	if !strings.HasPrefix(user, "@bot_") || !strings.HasSuffix(user, ":"+m.ServerName) {
 		return errors.New("user outside workload namespace")
 	}
 	if e := m.register(ctx, m.Sender); e != nil {

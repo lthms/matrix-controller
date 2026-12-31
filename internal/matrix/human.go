@@ -13,7 +13,7 @@ import (
 // Human membership uses the room manager's authority, never impersonation.
 func (m *Client) validateHuman(user string) error {
 	localpart, server, err := id.UserID(user).Parse()
-	if err != nil || localpart == "" || server != m.ServerName || user == m.Sender || strings.HasPrefix(localpart, "workload_") {
+	if err != nil || localpart == "" || server != m.ServerName || user == m.Sender || strings.HasPrefix(localpart, "bot_") {
 		return errors.New("email member must resolve to a local human account")
 	}
 	return nil

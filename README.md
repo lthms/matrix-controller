@@ -77,13 +77,17 @@ The controller watches its release namespace. Supply these Secrets there:
 inside the cluster; the public URL is written to workload Secrets.
 
 Register an application service with Synapse before starting the controller.
-Use `workload_controller` as its sender and exclusive namespaces
-`^@workload_.*:<escaped-server-name>$` for users and
-`^#workload_room_.*:<escaped-server-name>$` for aliases. Its URL can be null:
+Use `bot_controller` as its sender and exclusive namespaces
+`^@bot_.*:<escaped-server-name>$` for users and
+`^#bot_room_.*:<escaped-server-name>$` for aliases. Its URL can be null:
 the controller does not receive pushed events. Generate independent random
 `as_token` and `hs_token` values. Load the registration in Synapse and put the
 matching `as_token` in the controller Secret. `tests/appservice.yaml` illustrates
 the format with dummy credentials; never use those credentials in production.
+
+Kubernetes namespace boundaries and Matrix application-service namespaces are
+separate. The `bot_` registration limits which account names the application
+service can manage. It does not scope Synapse administrator access.
 
 The administrator token has full Synapse administrator access even though the
 controller uses it only for email lookup and room deletion. Supply an existing token or use the separate
@@ -98,6 +102,16 @@ must already exist and must differ from the bootstrap release namespace.
 Bootstrap writes `matrix-controller-admin` there. It does not enable password
 login. It creates a runtime journal Secret and a Lease in its own namespace.
 Use one bootstrap release per Synapse namespace.
+
+The shared registration secret authorizes creating administrators for the whole
+Synapse server. The bootstrap Job mounts it; its Kubernetes ServiceAccount does
+not need API read permission on that source Secret. Its Roles allow reading
+and updating the named journal, output Secret, and Lease, and creating Secrets
+in the two configured namespaces and Leases in the bootstrap namespace.
+Kubernetes RBAC cannot limit `create` permission by object name. These Roles
+do not grant access to other namespaces or Kubernetes cluster administration.
+Anyone allowed to create Pods or Jobs in the Synapse namespace may be able to
+mount the same registration secret, so that namespace is privileged.
 
 Wait for bootstrap to succeed before installing or upgrading the controller.
 With Flux, give both releases the same `credentialRevision` and require that

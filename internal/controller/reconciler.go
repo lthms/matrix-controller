@@ -96,7 +96,7 @@ func (r *Reconciler) sync(ctx context.Context, obj *api.MatrixIdentity) error {
 	if e != nil {
 		return e
 	}
-	user := "@workload_" + string(obj.UID) + ":" + r.ServerName
+	user := "@bot_" + string(obj.UID) + ":" + r.ServerName
 	if obj.UID == "" {
 		return fmt.Errorf("identity has no Kubernetes UID")
 	}
@@ -194,7 +194,7 @@ func (r *Reconciler) remove(ctx context.Context, obj *api.MatrixIdentity) (ctrl.
 		return ctrl.Result{}, nil
 	}
 	if obj.Status.UserID != "" {
-		if obj.Status.UserID != "@workload_"+string(obj.UID)+":"+r.ServerName {
+		if obj.Status.UserID != "@bot_"+string(obj.UID)+":"+r.ServerName {
 			return ctrl.Result{}, fmt.Errorf("identity server or user ID changed; restore the original settings")
 		}
 		if e := r.Matrix.Revoke(ctx, obj.Status.UserID); e != nil {
