@@ -31,7 +31,7 @@ func (m *Client) roomExists(ctx context.Context, room string) (bool, error) {
 }
 
 // The caller must persist this verified ID before starting destructive actions.
-func (m *Client) VerifyRoomDeletion(ctx context.Context, uid, storedID string) (string, error) {
+func (m *Client) VerifyRoomDeletion(ctx context.Context, uid, localpart, storedID string) (string, error) {
 	if uid == "" {
 		return "", errors.New("room has no Kubernetes UID")
 	}
@@ -41,7 +41,7 @@ func (m *Client) VerifyRoomDeletion(ctx context.Context, uid, storedID string) (
 	}
 	roomID := id.RoomID(storedID)
 	if roomID == "" {
-		alias, e := c.ResolveAlias(ctx, id.RoomAlias("#bot_room_"+uid+":"+m.ServerName))
+		alias, e := c.ResolveAlias(ctx, id.RoomAlias("#"+localpart+":"+m.ServerName))
 		if errors.Is(e, mautrix.MNotFound) {
 			return "", nil
 		}

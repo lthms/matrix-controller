@@ -1,16 +1,16 @@
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: matrix-controller-bootstrap
+  name: {{ include "bootstrap.name" . }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: matrix-controller-bootstrap
+  name: {{ include "bootstrap.name" . }}
 rules:
   - apiGroups: ['']
     resources: [secrets]
-    resourceNames: [matrix-controller-bootstrap]
+    resourceNames: [{{ include "bootstrap.name" . }}{{ if eq .Values.mode "registration" }}, matrix-workload-registration{{ end }}]
     verbs: [get, update]
   # Kubernetes cannot restrict create by resourceNames.
   - apiGroups: ['']
@@ -18,7 +18,7 @@ rules:
     verbs: [create]
   - apiGroups: [coordination.k8s.io]
     resources: [leases]
-    resourceNames: [matrix-controller-bootstrap]
+    resourceNames: [{{ include "bootstrap.name" . }}]
     verbs: [get, update]
   - apiGroups: [coordination.k8s.io]
     resources: [leases]
@@ -27,25 +27,25 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: matrix-controller-bootstrap
+  name: {{ include "bootstrap.name" . }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: matrix-controller-bootstrap
+  name: {{ include "bootstrap.name" . }}
 subjects:
   - kind: ServiceAccount
-    name: matrix-controller-bootstrap
+    name: {{ include "bootstrap.name" . }}
     namespace: {{ .Release.Namespace }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: matrix-controller-bootstrap
+  name: {{ include "bootstrap.name" . }}
   namespace: {{ .Values.outputNamespace }}
 rules:
   - apiGroups: ['']
     resources: [secrets]
-    resourceNames: [matrix-controller-admin]
+    resourceNames: [{{ if eq .Values.mode "registration" }}matrix-identity-appservice{{ else }}matrix-controller-admin{{ end }}]
     verbs: [get, update]
   - apiGroups: ['']
     resources: [secrets]
@@ -54,13 +54,13 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: matrix-controller-bootstrap
+  name: {{ include "bootstrap.name" . }}
   namespace: {{ .Values.outputNamespace }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: matrix-controller-bootstrap
+  name: {{ include "bootstrap.name" . }}
 subjects:
   - kind: ServiceAccount
-    name: matrix-controller-bootstrap
+    name: {{ include "bootstrap.name" . }}
     namespace: {{ .Release.Namespace }}

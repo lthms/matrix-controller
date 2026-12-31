@@ -14,8 +14,8 @@ import (
 const roomOwnerKey = "coffee.soap.platform.matrix.room_uid"
 
 // EnsureManagedRoom recovers a successful create whose response/status write
-// was lost through an exclusive, deterministic alias. Never adopt another room.
-func (m *Client) EnsureManagedRoom(ctx context.Context, uid, storedID, name, topic string, closed bool) (string, string, error) {
+// was lost through its deterministic alias. Never adopt another room.
+func (m *Client) EnsureManagedRoom(ctx context.Context, uid, localpart, storedID, name, topic string, closed bool) (string, string, error) {
 	if uid == "" {
 		return "", "", errors.New("room has no Kubernetes UID")
 	}
@@ -26,7 +26,6 @@ func (m *Client) EnsureManagedRoom(ctx context.Context, uid, storedID, name, top
 	if err != nil {
 		return "", "", err
 	}
-	localpart := "bot_room_" + uid
 	alias := id.RoomAlias("#" + localpart + ":" + m.ServerName)
 	roomID := id.RoomID(storedID)
 	resolved, err := c.ResolveAlias(ctx, alias)

@@ -39,6 +39,13 @@ func testManagedRoom(t *testing.T, identities *Reconciler, m *matrixapi.Client, 
 	reconcile()
 	obj = read()
 	roomID := id.RoomID(obj.Status.RoomID)
+	if obj.Status.RoomAlias != "#"+obj.Name+":identity.test" {
+		t.Fatalf("room alias does not use the resource name: %s", obj.Status.RoomAlias)
+	}
+	// A second resource with the same alias must never adopt the first room.
+	if _, _, e := m.EnsureManagedRoom(ctx, "other-resource-uid", obj.Name, "", "Collision", "", false); e == nil {
+		t.Fatal("adopted a room through an alias collision")
+	}
 	if roomID == "" || !meta.IsStatusConditionTrue(obj.Status.Conditions, "Ready") {
 		t.Fatal("room not ready")
 	}
@@ -148,10 +155,10 @@ func testManagedRoom(t *testing.T, identities *Reconciler, m *matrixapi.Client, 
 	run(t, identities, iq)
 	membership(true)
 	// Verify ownership protection before the correct room is deleted.
-	if _, _, e = m.EnsureManagedRoom(ctx, "foreign-uid", string(roomID), "Wrong owner", "", false); e == nil {
+	if _, _, e = m.EnsureManagedRoom(ctx, "foreign-uid", "foreign-alias", string(roomID), "Wrong owner", "", false); e == nil {
 		t.Fatal("accepted foreign room ownership")
 	}
-	if _, e = m.VerifyRoomDeletion(ctx, "foreign-uid", string(roomID)); e == nil {
+	if _, e = m.VerifyRoomDeletion(ctx, "foreign-uid", "foreign-alias", string(roomID)); e == nil {
 		t.Fatal("accepted deleting a foreign room")
 	}
 	must(rooms.Delete(ctx, read()))

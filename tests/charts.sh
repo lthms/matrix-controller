@@ -9,3 +9,6 @@ values=(--set serverName=identity.test --set publicURL=https://identity.test \
 helm lint charts/matrix-controller --strict "${values[@]}"
 helm template controller charts/matrix-controller --namespace matrix-workloads \
   --include-crds "${values[@]}" >/dev/null
+helm lint charts/matrix-controller-bootstrap --strict --set serverName=identity.test --set mode=registration
+helm template registration charts/matrix-controller-bootstrap --namespace matrix \
+  --set serverName=identity.test --set mode=registration >/dev/null

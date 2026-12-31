@@ -19,7 +19,7 @@ type fakeEmailMatrix struct {
 	lookupFails, inviteFails bool
 }
 
-func (m *fakeEmailMatrix) EnsureManagedRoom(context.Context, string, string, string, string, bool) (string, string, error) {
+func (m *fakeEmailMatrix) EnsureManagedRoom(context.Context, string, string, string, string, string, bool) (string, string, error) {
 	return "!room:test", "#alias:test", nil
 }
 func (m *fakeEmailMatrix) ResolveEmail(_ context.Context, email string) (string, error) {
@@ -90,7 +90,7 @@ func TestEmailAliasesCannotDeclareConflictingRolesForSameAccount(t *testing.T) {
 	}
 }
 
-func (m *fakeEmailMatrix) VerifyRoomDeletion(context.Context, string, string) (string, error) {
+func (m *fakeEmailMatrix) VerifyRoomDeletion(context.Context, string, string, string) (string, error) {
 	return "!room:test", nil
 }
 func (m *fakeEmailMatrix) DeleteRoom(context.Context, string) (bool, error) {

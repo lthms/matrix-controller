@@ -48,6 +48,10 @@ room. Removing a declared member revokes its managed membership. Roles are
 human account with the configured Synapse authentication provider. It sends an
 invitation; it does not create the human account or force it to join.
 
+A room named `engineering` gets the alias `#engineering:<server-name>`.
+The alias uses `metadata.name` without a prefix. Synapse assigns the internal
+room ID. An existing alias owned by another resource causes an error.
+
 Rooms are private, unencrypted, invite-only, and non-federated. Set
 `spec.closed: true` to make a room read-only and append ` (closed)` to its name.
 Set it back to `false` to reopen the room.
@@ -73,24 +77,42 @@ The controller watches its release namespace. Supply these Secrets there:
 | Secret `matrix-controller-admin` | `admin-token`, needed for email members and room deletion |
 
 `serverName` is the permanent Matrix server name, without a scheme.
-`publicURL` and `homeserverURL` are client API URLs. The latter must be reachable from
-inside the cluster; the public URL is written to workload Secrets.
+`publicURL` and `homeserverURL` are client API URLs. The latter must be
+reachable from inside the cluster; the public URL is written to workload Secrets.
 
-Register an application service with Synapse before starting the controller.
-Use `bot_controller` as its sender and exclusive namespaces
-`^@bot_.*:<escaped-server-name>$` for users and
-`^#bot_room_.*:<escaped-server-name>$` for aliases. Its URL can be null:
-the controller does not receive pushed events. Generate independent random
-`as_token` and `hs_token` values. Load the registration in Synapse and put the
-matching `as_token` in the controller Secret. `tests/appservice.yaml` illustrates
-the format with dummy credentials; never use those credentials in production.
+## Provision credentials in the cluster
 
-Kubernetes namespace boundaries and Matrix application-service namespaces are
-separate. The `bot_` registration limits which account names the application
-service can manage. It does not scope Synapse administrator access.
+The bootstrap chart has two modes. Each runs a Job after its Helm release is
+installed or upgraded. Use two releases in the Synapse namespace and a
+separate namespace for the controller. Create that output namespace first.
+
+1. Install `charts/matrix-controller-bootstrap` with `mode: registration`,
+   `serverName`, and `outputNamespace`. It creates `matrix-workload-registration`
+   in the release namespace and `matrix-identity-appservice` in the output
+   namespace. It needs no Synapse credential or connection.
+2. Configure Synapse to load key `registration.yaml` from the generated
+   registration Secret, then wait for Synapse to become ready.
+3. Install another release of the bootstrap chart with `mode: admin`,
+   `serverName`, `homeserverURL`, `outputNamespace`, and `registrationSecret`
+   pointing to Synapse's shared registration credential.
+4. Install the controller chart after admin bootstrap succeeds.
+
+Registration creates independent random tokens once and journals them in
+`matrix-controller-registration` before writing either consumer Secret.
+Retries and upgrades keep the same tokens. Missing consumer Secrets can be
+recreated from the journal. A missing journal with surviving consumer Secrets
+stops the Job; restore the journal instead of regenerating credentials.
+
+The application service uses sender `bot_controller` and an exclusive `bot_`
+user namespace. Room aliases are not exclusively reserved: people can create
+aliases normally. Resource UIDs in room creation events protect ownership.
+The application-service namespace restriction does not scope Synapse admin
+access. Existing externally provisioned registrations can also be used instead
+of registration mode, provided their sender and namespaces match.
 
 The administrator token has full Synapse administrator access even though the
-controller uses it only for email lookup and room deletion. Supply an existing token or use the separate
+controller uses it only for email lookup and room deletion. Supply an existing
+token or use the separate
 `charts/matrix-controller-bootstrap/` chart. Set `adminRequired: true` when
 using email members or room deletion. The token Secret's name is configurable
 through `adminSecret`. Its key is `admin-token`.
@@ -101,9 +123,9 @@ to reference Synapse's shared registration credential. The output namespace
 must already exist and must differ from the bootstrap release namespace.
 Bootstrap writes `matrix-controller-admin` there. It does not enable password
 login. It creates a runtime journal Secret and a Lease in its own namespace.
-Use one bootstrap release per Synapse namespace.
+Use one release of each bootstrap mode per Synapse namespace.
 
-The shared registration secret authorizes creating administrators for the whole
+In admin mode, the shared registration secret authorizes creating administrators for the whole
 Synapse server. The bootstrap Job mounts it; its Kubernetes ServiceAccount does
 not need API read permission on that source Secret. Its Roles allow reading
 and updating the named journal, output Secret, and Lease, and creating Secrets
@@ -137,9 +159,11 @@ Inspect `Ready` conditions on both resource types and controller logs.
 Readiness probes only report process health. A room's readiness covers its
 settings and references; check each identity for token and membership readiness.
 
-Accounts and room aliases include Kubernetes resource UIDs. Keep resources and
-status when restoring the cluster. Recreating a resource creates a new account
-or room. A different resource's token Secret or room is never adopted.
+Accounts include Kubernetes resource UIDs; rooms store their owner UID in the
+creation event. Keep resources and status when restoring the cluster. A
+different resource's token Secret or room is never adopted. Room alias
+collisions stop reconciliation, including a recreated resource whose old room
+still exists.
 
 Increase `MatrixIdentity.spec.credentialRevision` to revoke existing sessions
 and issue a new token. Workloads must reload the Secret or restart. Tokens

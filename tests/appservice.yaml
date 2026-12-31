@@ -11,5 +11,5 @@ namespaces:
       regex: '^@bot_.*:identity\.test$'
   rooms: []
   aliases:
-    - exclusive: true
-      regex: '^#bot_room_.*:identity\.test$'
+    - exclusive: false
+      regex: '^#.*:identity\.test$'

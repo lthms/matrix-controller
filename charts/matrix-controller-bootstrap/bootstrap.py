@@ -69,12 +69,15 @@ NAME = re.compile(r"platform_controller_admin_[0-9a-f]{32}")
 
 
 class Store:
-    def __init__(self, api, namespace, output_namespace, server):
+    def __init__(self, api, namespace, output_namespace, server, *,
+                 owner="bootstrap", journal="matrix-controller-bootstrap",
+                 output="matrix-controller-admin", key="admin-token"):
         self.api = api
         self.namespace = namespace
         self.output_namespace = output_namespace
         self.server = server
         self.document = None
+        self.owner, self.journal, self.output, self.key = owner, journal, output, key
 
     def path(self, namespace, name=""):
         return f"/api/v1/namespaces/{encoded(namespace)}/secrets" + ("/" + name if name else "")
@@ -90,22 +93,22 @@ class Store:
     def new(self, namespace, name):
         return {"apiVersion": "v1", "kind": "Secret", "type": "Opaque", "data": {},
                 "metadata": {"name": name, "namespace": namespace,
-                             "labels": {OWNER: "bootstrap"}, "annotations": {SERVER: self.server}}}
+                             "labels": {OWNER: self.owner}, "annotations": {SERVER: self.server}}}
 
     def check(self, doc):
         meta = doc["metadata"]
-        if (meta.get("labels", {}).get(OWNER) != "bootstrap"
+        if (meta.get("labels", {}).get(OWNER) != self.owner
                 or meta.get("annotations", {}).get(SERVER) != self.server
                 or meta.get("ownerReferences")):
             raise Failure("Secret ownership mismatch")
 
     def load(self):
-        self.document = self.read(self.namespace, "matrix-controller-bootstrap")
+        self.document = self.read(self.namespace, self.journal)
         if self.document is None:
-            if self.read(self.output_namespace, "matrix-controller-admin") is not None:
+            if self.read(self.output_namespace, self.output) is not None:
                 raise Failure("Bootstrap journal missing; restore it before retrying")
             self.document = self.api.call("POST", self.path(self.namespace),
-                                          self.new(self.namespace, "matrix-controller-bootstrap"))
+                                          self.new(self.namespace, self.journal))
         self.check(self.document)
         raw = self.document.get("data", {}).get("state.json")
         try:
@@ -116,21 +119,23 @@ class Store:
     def save(self, state):
         self.document.setdefault("data", {})["state.json"] = base64.b64encode(json.dumps(state).encode()).decode()
         # resourceVersion rejects stale writes after loss of the Lease.
-        self.document = self.api.call("PUT", self.path(self.namespace, "matrix-controller-bootstrap"), self.document)
+        self.document = self.api.call("PUT", self.path(self.namespace, self.journal), self.document)
 
     def publish(self, token):
-        name = "matrix-controller-admin"
-        doc = self.read(self.output_namespace, name)
+        self.publish_value(self.output_namespace, self.output, self.key, token)
+
+    def publish_value(self, namespace, name, key, token):
+        doc = self.read(namespace, name)
         if doc is None:
-            doc = self.new(self.output_namespace, name)
-            method, path = "POST", self.path(self.output_namespace)
+            doc = self.new(namespace, name)
+            method, path = "POST", self.path(namespace)
         else:
             self.check(doc)
-            method, path = "PUT", self.path(self.output_namespace, name)
+            method, path = "PUT", self.path(namespace, name)
         value = base64.b64encode(token.encode()).decode()
-        if doc.get("data", {}).get("admin-token") == value:
+        if doc.get("data", {}).get(key) == value:
             return
-        doc.setdefault("data", {})["admin-token"] = value
+        doc.setdefault("data", {})[key] = value
         self.api.call(method, path, doc)
 
 
@@ -212,10 +217,9 @@ class Bootstrap:
 
 
 @contextlib.contextmanager
-def lease(api, namespace, identity):
+def lease(api, namespace, identity, name="matrix-controller-bootstrap"):
     """Serialize hooks, including retries while an older Pod is terminating."""
     path = f"/apis/coordination.k8s.io/v1/namespaces/{encoded(namespace)}/leases"
-    name = "matrix-controller-bootstrap"
     def claim():
         now = datetime.datetime.now(datetime.timezone.utc)
         try:

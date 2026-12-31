@@ -10,7 +10,11 @@ from unittest.mock import patch
 sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("bootstrap", Path(__file__).parents[2] / "charts/matrix-controller-bootstrap/bootstrap.py")
 b = importlib.util.module_from_spec(spec)
+sys.modules["bootstrap"] = b
 spec.loader.exec_module(b)
+registration_spec = importlib.util.spec_from_file_location("registration", Path(__file__).parents[2] / "charts/matrix-controller-bootstrap/registration.py")
+r = importlib.util.module_from_spec(registration_spec)
+registration_spec.loader.exec_module(r)
 
 
 class MemoryStore:
@@ -86,6 +90,59 @@ class StoreTests(unittest.TestCase):
                 with self.assertRaises(b.Failure):
                     with b.lease(api, "matrix", "second"):
                         self.fail("Concurrent Lease holder")
+
+
+class RegistrationTests(unittest.TestCase):
+    def make(self):
+        api = KubernetesAPI()
+        store = b.Store(api, "matrix", "matrix-workloads", "identity.test",
+                        owner="registration", journal="matrix-controller-registration",
+                        output="matrix-identity-appservice", key="as-token")
+        return api, store, r.Registration(store)
+
+    def test_partial_publication_retries_and_recovery(self):
+        api, store, task = self.make()
+        with patch.object(store, "publish", side_effect=b.Failure("Interrupted output write")):
+            with self.assertRaises(b.Failure):
+                task.run()
+        original = store.load()["registration"]
+        task.run()
+        canonical = store.path("matrix", r.REGISTRATION_SECRET)
+        output = store.path("matrix-workloads", store.output)
+        journal = store.path("matrix", store.journal)
+        self.assertEqual(base64.b64decode(api.docs[output]["data"]["as-token"]).decode(), original["as_token"])
+        self.assertEqual(original["sender_localpart"], "bot_controller")
+        self.assertFalse(original["namespaces"]["aliases"][0]["exclusive"])
+        versions = {path: doc["metadata"]["resourceVersion"] for path, doc in api.docs.items()}
+        task.run()
+        self.assertEqual(versions, {path: doc["metadata"]["resourceVersion"] for path, doc in api.docs.items()})
+        del api.docs[canonical]
+        del api.docs[output]
+        task.run()
+        self.assertEqual(store.load()["registration"], original)
+        self.assertEqual(base64.b64decode(api.docs[output]["data"]["as-token"]).decode(), original["as_token"])
+        del api.docs[journal]
+        with self.assertRaises(b.Failure):
+            task.run()
+
+    def test_lost_journal_write_response_and_foreign_secret(self):
+        api, store, task = self.make()
+        save = store.save
+        def lost(state):
+            save(state)
+            raise b.Failure("Lost response")
+        with patch.object(store, "save", side_effect=lost):
+            with self.assertRaises(b.Failure):
+                task.run()
+        original = store.load()["registration"]
+        task.run()
+        self.assertEqual(store.load()["registration"], original)
+        path = store.path("matrix", r.REGISTRATION_SECRET)
+        api.docs[path]["metadata"]["labels"] = {}
+        before = copy.deepcopy(api.docs[path])
+        with self.assertRaises(b.Failure):
+            task.run()
+        self.assertEqual(api.docs[path], before)
 
 
 @unittest.skipUnless(os.environ.get("MATRIX_TEST_URL"), "requires disposable Synapse")
