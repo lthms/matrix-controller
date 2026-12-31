@@ -19,7 +19,7 @@ apiVersion: matrix.platform.soap.coffee/v1alpha1
 kind: MatrixIdentity
 metadata:
   name: triage
-  namespace: matrix-workloads
+  namespace: example-workload
 spec:
   displayName: Triage agent
   secretName: triage-matrix
@@ -28,7 +28,7 @@ apiVersion: matrix.platform.soap.coffee/v1alpha1
 kind: MatrixRoom
 metadata:
   name: engineering
-  namespace: matrix-workloads
+  namespace: example-workload
 spec:
   displayName: Engineering
   members:
@@ -81,11 +81,25 @@ Finalizers keep failed cleanup pending. Do not remove them to skip cleanup.
 
 `charts/matrix-controller/` contains the CRDs, RBAC, settings, and Deployment.
 Set `image` to a published digest reference, `serverName`, `publicURL`, and
-`homeserverURL`. Install it in the namespace that contains the workloads.
+`homeserverURL`. Install it in a dedicated namespace with no workload Pods.
 The image is published at `ghcr.io/lthms/matrix-controller` with a
 `sha-<commit>` tag. The workflow summary records its digest.
 
-The controller watches its release namespace. Supply these Secrets there:
+Set `watchNamespaces` to the workload namespaces to reconcile. The chart grants
+namespaced Roles only in that list; it does not grant cluster-wide Secret
+access. Create those namespaces before installing the chart. An empty list
+preserves release-namespace scope. Leader election stays in the release
+namespace. Each output Secret and identity reference stays in its resource's
+namespace. Room aliases are server-wide, so room names must be unique.
+
+The controller reads output Secrets individually. It does not list, watch, or
+cache Secret contents. Its one-minute reconciliation cycle repairs missing or
+changed tokens. Keep workload Pods and their authors out of the controller
+namespace: permission to create Pods there can expose its mounted credentials.
+Workload tokens are ordinary Matrix account tokens, never server-admin tokens.
+The resource API accepts only member and moderator room roles.
+
+Supply these Secrets in the controller's release namespace:
 
 | Resource | Required data |
 | --- | --- |

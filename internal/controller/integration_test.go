@@ -65,6 +65,36 @@ func TestIntegration(t *testing.T) {
 	if e != nil || !valid {
 		t.Fatalf("initial token invalid: %v", e)
 	}
+	// The same name in another namespace creates an independent account and Secret.
+	if e = c.Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "other-workload"}}); e != nil {
+		t.Fatal(e)
+	}
+	other := &api.MatrixIdentity{ObjectMeta: metav1.ObjectMeta{Name: obj.Name, Namespace: "other-workload"}, Spec: obj.Spec}
+	if e = c.Create(ctx, other); e != nil {
+		t.Fatal(e)
+	}
+	otherRequest := ctrl.Request{NamespacedName: client.ObjectKeyFromObject(other)}
+	run(t, r, otherRequest)
+	run(t, r, otherRequest)
+	other = identity(t, r, otherRequest)
+	otherSecret := new(corev1.Secret)
+	if e = c.Get(ctx, types.NamespacedName{Namespace: other.Namespace, Name: other.Spec.SecretName}, otherSecret); e != nil {
+		t.Fatal(e)
+	}
+	otherToken := string(otherSecret.Data["ACCESS_TOKEN"])
+	if other.Status.UserID == user || otherToken == original {
+		t.Fatal("namespaces share a Matrix identity or token")
+	}
+	if valid, err := m.TokenValid(ctx, other.Status.UserID, otherToken); err != nil || !valid {
+		t.Fatal("second namespace token is invalid")
+	}
+	if e = c.Delete(ctx, other); e != nil {
+		t.Fatal(e)
+	}
+	run(t, r, otherRequest)
+	if valid, err := m.TokenValid(ctx, user, original); err != nil || !valid {
+		t.Fatal("deleting another namespace identity affected the first")
+	}
 	// Actual apiserver enforces immutable secret destination.
 	o := identity(t, r, q)
 	o.Spec.SecretName = "different"

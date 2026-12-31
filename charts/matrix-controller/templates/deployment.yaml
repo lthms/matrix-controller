@@ -29,6 +29,7 @@ spec:
           image: {{ required "image must be a published digest reference" .Values.image | quote }}
           args:
             - --namespace=$(POD_NAMESPACE)
+            - {{ printf "--watch-namespaces=%s" (join "," .Values.watchNamespaces) | quote }}
             - --server-name=$(MATRIX_SERVER_NAME)
             - --homeserver-url=$(MATRIX_SERVICE_URL)
             - --public-url=$(MATRIX_PUBLIC_URL)

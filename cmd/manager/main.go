@@ -26,8 +26,9 @@ import (
 )
 
 func main() {
-	var namespace, server, url, publicURL, tokenFile, sender, adminTokenFile, humanProvider string
-	flag.StringVar(&namespace, "namespace", "", "Namespace containing identity resources and output Secrets")
+	var namespace, watchNamespaces, server, url, publicURL, tokenFile, sender, adminTokenFile, humanProvider string
+	flag.StringVar(&namespace, "namespace", "", "Controller namespace for leader election")
+	flag.StringVar(&watchNamespaces, "watch-namespaces", "", "Comma-separated workload namespaces; defaults to controller namespace")
 	flag.StringVar(&server, "server-name", "", "Matrix server name")
 	flag.StringVar(&url, "homeserver-url", "", "Internal Matrix service URL")
 	flag.StringVar(&publicURL, "public-url", "", "Homeserver URL written to workload Secrets")
@@ -61,8 +62,20 @@ func main() {
 	scheme := runtime.NewScheme()
 	must(corev1.AddToScheme(scheme))
 	must(api.AddToScheme(scheme))
+	namespaces := map[string]cache.Config{namespace: {}}
+	if watchNamespaces != "" {
+		namespaces = make(map[string]cache.Config)
+		for _, name := range strings.Split(watchNamespaces, ",") {
+			name = strings.TrimSpace(name)
+			if name == "" {
+				fmt.Fprintln(os.Stderr, "watch-namespaces must contain namespace names")
+				os.Exit(1)
+			}
+			namespaces[name] = cache.Config{}
+		}
+	}
 	mgr, e := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{Scheme: scheme,
-		Cache:          cache.Options{DefaultNamespaces: map[string]cache.Config{namespace: {}}},
+		Cache:          cache.Options{DefaultNamespaces: namespaces},
 		Client:         client.Options{Cache: &client.CacheOptions{DisableFor: []client.Object{&corev1.Secret{}}}},
 		LeaderElection: true, LeaderElectionID: "matrix-identity-controller", LeaderElectionNamespace: namespace,
 		HealthProbeBindAddress: ":8081", Metrics: metrics.Options{BindAddress: "0"}})
@@ -80,7 +93,7 @@ func main() {
 		return a && b && before.Status.RoomID != after.Status.RoomID
 	}})
 	must(ctrl.NewControllerManagedBy(mgr).
-		For(&api.MatrixIdentity{}, builder.WithPredicates(changes)).Owns(&corev1.Secret{}).
+		For(&api.MatrixIdentity{}, builder.WithPredicates(changes)).
 		Watches(&api.MatrixRoom{}, handler.EnqueueRequestsFromMapFunc(reconciler.RoomChanged), builder.WithPredicates(roomChanges)).
 		WithOptions(crcontroller.Options{MaxConcurrentReconciles: 1}).Complete(reconciler))
 	must(ctrl.NewControllerManagedBy(mgr).

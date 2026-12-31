@@ -7,3 +7,5 @@ appserviceSecret: matrix-identity-appservice
 adminSecret: matrix-controller-admin
 adminRequired: false
 credentialRevision: "1"
+# Namespaces must already exist. Empty preserves release-namespace scope.
+watchNamespaces: []

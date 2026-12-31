@@ -12,3 +12,7 @@ helm template controller charts/matrix-controller --namespace matrix-workloads \
 helm lint charts/matrix-controller-bootstrap --strict --set serverName=identity.test --set mode=registration
 helm template registration charts/matrix-controller-bootstrap --namespace matrix \
   --set serverName=identity.test --set mode=registration >/dev/null
+
+# Render distinct workload namespaces; credentials and leader election stay local.
+helm template controller charts/matrix-controller --namespace matrix-controller \
+  --set 'watchNamespaces={team-a,team-b}' "${values[@]}" >/dev/null

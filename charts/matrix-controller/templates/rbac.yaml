@@ -2,11 +2,14 @@ apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: matrix-identity-controller
+{{- $namespaces := .Values.watchNamespaces | default (list .Release.Namespace) }}
+{{- range $namespace := $namespaces }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: matrix-identity-controller
+  name: {{ $.Release.Namespace }}-matrix-identity-controller
+  namespace: {{ $namespace }}
 rules:
   - apiGroups: [matrix.platform.soap.coffee]
     resources: [matrixidentities, matrixrooms]
@@ -16,10 +19,31 @@ rules:
     verbs: [get, update, patch]
   - apiGroups: ['']
     resources: [secrets]
-    verbs: [get, list, watch, create, update, patch, delete]
+    verbs: [get, create, update, patch, delete]
   - apiGroups: ['']
     resources: [events]
     verbs: [create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $.Release.Namespace }}-matrix-identity-controller
+  namespace: {{ $namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $.Release.Namespace }}-matrix-identity-controller
+subjects:
+  - kind: ServiceAccount
+    name: matrix-identity-controller
+    namespace: {{ $.Release.Namespace }}
+{{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: matrix-identity-controller-leader
+rules:
   - apiGroups: [coordination.k8s.io]
     resources: [leases]
     verbs: [get, list, watch, create, update, patch]
@@ -27,11 +51,11 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: matrix-identity-controller
+  name: matrix-identity-controller-leader
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: matrix-identity-controller
+  name: matrix-identity-controller-leader
 subjects:
   - kind: ServiceAccount
     name: matrix-identity-controller
