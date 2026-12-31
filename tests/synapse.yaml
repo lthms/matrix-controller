@@ -1,0 +1,28 @@
+server_name: identity.test
+public_baseurl: http://127.0.0.1:18009/
+report_stats: false
+listeners:
+  - port: 18009
+    bind_addresses: ['0.0.0.0']
+    type: http
+    tls: false
+    resources:
+      - names: [client]
+database:
+  name: sqlite3
+  args:
+    database: /data/homeserver.db
+media_store_path: /data/media
+signing_key_path: /data/signing.key
+macaroon_secret_key: disposable-test-only
+enable_registration: false
+password_config:
+  enabled: false
+trusted_key_servers: []
+federation_domain_whitelist: []
+app_service_config_files: [/config/appservice.yaml]
+rc_message:
+  per_second: 100
+  burst_count: 100
+# Bootstrap a disposable administrator for email-lookup integration tests only.
+registration_shared_secret: disposable-test-registration-secret

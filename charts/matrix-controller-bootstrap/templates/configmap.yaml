@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: matrix-controller-bootstrap
+data:
+  bootstrap.py: |
+{{ .Files.Get "bootstrap.py" | indent 4 }}

@@ -1,0 +1,4 @@
+apiVersion: v2
+name: matrix-controller-bootstrap
+version: 0.1.0
+type: application

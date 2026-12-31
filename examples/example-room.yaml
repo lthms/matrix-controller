@@ -1,0 +1,13 @@
+apiVersion: matrix.platform.soap.coffee/v1alpha1
+kind: MatrixRoom
+metadata:
+  name: engineering
+  namespace: matrix-workloads
+spec:
+  displayName: Engineering
+  topic: Engineering discussion and triage
+  members:
+    - identityRef: triage
+      role: member
+    - email: alice@example.com
+      role: moderator

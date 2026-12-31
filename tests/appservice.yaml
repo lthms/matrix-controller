@@ -1,0 +1,15 @@
+# Dummy credentials for disposable local tests only.
+id: workload-identities
+url: null
+as_token: disposable-appservice-token
+hs_token: disposable-homeserver-token
+sender_localpart: workload_controller
+rate_limited: true
+namespaces:
+  users:
+    - exclusive: true
+      regex: '^@workload_.*:identity\.test$'
+  rooms: []
+  aliases:
+    - exclusive: true
+      regex: '^#workload_room_.*:identity\.test$'

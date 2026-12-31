@@ -1,0 +1,115 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: matrixrooms.matrix.platform.soap.coffee
+spec:
+  group: matrix.platform.soap.coffee
+  scope: Namespaced
+  names:
+    plural: matrixrooms
+    singular: matrixroom
+    kind: MatrixRoom
+    shortNames: [mxroom]
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Room
+          type: string
+          jsonPath: .status.roomID
+        - name: Ready
+          type: string
+          jsonPath: '.status.conditions[?(@.type=="Ready")].status'
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          properties:
+            spec:
+              type: object
+              required: [displayName]
+              properties:
+                displayName:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+                closed:
+                  type: boolean
+                  default: false
+                topic:
+                  type: string
+                  maxLength: 1024
+                members:
+                  type: array
+                  maxItems: 100
+                  x-kubernetes-list-type: atomic
+                  x-kubernetes-validations:
+                    - rule: "self.all(m, !has(m.identityRef) || self.filter(n, has(n.identityRef) && n.identityRef == m.identityRef).size() == 1)"
+                      message: identityRef members must be unique
+                    - rule: "self.all(m, !has(m.email) || self.filter(n, has(n.email) && n.email.lowerAscii() == m.email.lowerAscii()).size() == 1)"
+                      message: email members must be unique
+                  items:
+                    type: object
+                    required: [role]
+                    x-kubernetes-validations:
+                      - rule: "has(self.identityRef) != has(self.email)"
+                        message: set exactly one of identityRef or email
+                    properties:
+                      identityRef:
+                        type: string
+                        minLength: 1
+                        maxLength: 253
+                        pattern: '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$'
+                      email:
+                        type: string
+                        format: email
+                        minLength: 3
+                        maxLength: 254
+                      role:
+                        type: string
+                        enum: [member, moderator]
+            status:
+              type: object
+              properties:
+                roomID:
+                  type: string
+                roomAlias:
+                  type: string
+                deletionRoomID:
+                  type: string
+                managedHumans:
+                  type: array
+                  items:
+                    type: object
+                    required: [email, userID]
+                    properties:
+                      email:
+                        type: string
+                      userID:
+                        type: string
+                conditions:
+                  type: array
+                  x-kubernetes-list-type: map
+                  x-kubernetes-list-map-keys: [type]
+                  items:
+                    type: object
+                    required: [type, status, reason, message, lastTransitionTime]
+                    properties:
+                      type:
+                        type: string
+                      status:
+                        type: string
+                        enum: ['True', 'False', Unknown]
+                      reason:
+                        type: string
+                      message:
+                        type: string
+                      observedGeneration:
+                        type: integer
+                        format: int64
+                      lastTransitionTime:
+                        type: string
+                        format: date-time

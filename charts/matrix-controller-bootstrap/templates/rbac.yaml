@@ -1,0 +1,66 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: matrix-controller-bootstrap
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: matrix-controller-bootstrap
+rules:
+  - apiGroups: ['']
+    resources: [secrets]
+    resourceNames: [matrix-controller-bootstrap]
+    verbs: [get, update]
+  # Kubernetes cannot restrict create by resourceNames.
+  - apiGroups: ['']
+    resources: [secrets]
+    verbs: [create]
+  - apiGroups: [coordination.k8s.io]
+    resources: [leases]
+    resourceNames: [matrix-controller-bootstrap]
+    verbs: [get, update]
+  - apiGroups: [coordination.k8s.io]
+    resources: [leases]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: matrix-controller-bootstrap
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: matrix-controller-bootstrap
+subjects:
+  - kind: ServiceAccount
+    name: matrix-controller-bootstrap
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: matrix-controller-bootstrap
+  namespace: {{ .Values.outputNamespace }}
+rules:
+  - apiGroups: ['']
+    resources: [secrets]
+    resourceNames: [matrix-controller-admin]
+    verbs: [get, update]
+  - apiGroups: ['']
+    resources: [secrets]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: matrix-controller-bootstrap
+  namespace: {{ .Values.outputNamespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: matrix-controller-bootstrap
+subjects:
+  - kind: ServiceAccount
+    name: matrix-controller-bootstrap
+    namespace: {{ .Release.Namespace }}

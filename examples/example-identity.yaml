@@ -1,0 +1,10 @@
+apiVersion: matrix.platform.soap.coffee/v1alpha1
+kind: MatrixIdentity
+metadata:
+  name: triage
+  namespace: matrix-workloads
+spec:
+  displayName: Triage agent
+  secretName: triage-matrix
+  rooms: []
+  credentialRevision: 0

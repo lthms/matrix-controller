@@ -1,0 +1,89 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: matrix-identity-controller
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: matrix-identity-controller
+  template:
+    metadata:
+      annotations:
+        matrix.platform.soap.coffee/admin-revision: {{ printf "revision-%s" (toString .Values.credentialRevision) | quote }}
+      labels:
+        app: matrix-identity-controller
+    spec:
+      serviceAccountName: matrix-identity-controller
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: controller
+          image: {{ required "image must be a published digest reference" .Values.image | quote }}
+          args:
+            - --namespace=$(POD_NAMESPACE)
+            - --server-name=$(MATRIX_SERVER_NAME)
+            - --homeserver-url=$(MATRIX_SERVICE_URL)
+            - --public-url=$(MATRIX_PUBLIC_URL)
+            - --admin-token-file=/admin-credentials/admin-token
+            - {{ printf "--human-auth-provider=%s" .Values.humanAuthProvider | quote }}
+          env:
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+          envFrom:
+            - configMapRef:
+                name: matrix-identity-settings
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          ports:
+            - name: probes
+              containerPort: 8081
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: probes
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: probes
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: credentials
+              mountPath: /credentials
+              readOnly: true
+            - name: admin-credentials
+              mountPath: /admin-credentials
+              readOnly: true
+      volumes:
+        - name: admin-credentials
+          secret:
+            secretName: {{ .Values.adminSecret | quote }}
+            optional: {{ not .Values.adminRequired }}
+            defaultMode: 0440
+            items:
+              - key: admin-token
+                path: admin-token
+        - name: credentials
+          secret:
+            secretName: {{ .Values.appserviceSecret | quote }}
+            defaultMode: 0440
+            items:
+              - key: as-token
+                path: as-token

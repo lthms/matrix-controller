@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: matrix-identity-settings
+data:
+  MATRIX_SERVER_NAME: {{ required "serverName is required" .Values.serverName | quote }}
+  MATRIX_PUBLIC_URL: {{ required "publicURL is required" .Values.publicURL | quote }}
+  MATRIX_SERVICE_URL: {{ required "homeserverURL is required" .Values.homeserverURL | quote }}

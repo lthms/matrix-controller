@@ -1,0 +1,9 @@
+image: ""
+serverName: ""
+publicURL: ""
+homeserverURL: ""
+humanAuthProvider: oidc-keycloak
+appserviceSecret: matrix-identity-appservice
+adminSecret: matrix-controller-admin
+adminRequired: false
+credentialRevision: "1"

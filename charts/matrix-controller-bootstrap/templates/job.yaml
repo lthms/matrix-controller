@@ -1,0 +1,74 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: matrix-controller-bootstrap
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: matrix-controller-bootstrap
+    spec:
+      serviceAccountName: matrix-controller-bootstrap
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 991
+        runAsGroup: 991
+        fsGroup: 991
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: bootstrap
+          image: {{ .Values.image | quote }}
+          command: [python, /config/bootstrap.py]
+          env:
+            - name: POD_UID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.uid
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: OUTPUT_NAMESPACE
+              value: {{ .Values.outputNamespace | quote }}
+            - name: MATRIX_SERVER_NAME
+              value: {{ required "serverName is required" .Values.serverName | quote }}
+            - name: MATRIX_SERVICE_URL
+              value: {{ .Values.homeserverURL | quote }}
+            - name: CREDENTIAL_REVISION
+              value: {{ .Values.credentialRevision | quote }}
+          volumeMounts:
+            - name: registration
+              mountPath: /registration
+              readOnly: true
+            - name: config
+              mountPath: /config
+              readOnly: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+      volumes:
+        - name: registration
+          secret:
+            secretName: {{ .Values.registrationSecret.name }}
+            defaultMode: 0440
+            items:
+              - key: {{ .Values.registrationSecret.key }}
+                path: secret
+        - name: config
+          configMap:
+            name: matrix-controller-bootstrap
